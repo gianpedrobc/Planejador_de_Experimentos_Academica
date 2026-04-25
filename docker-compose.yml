@@ -1,0 +1,79 @@
+
+
+services:
+  # Backend FastAPI + LangGraph
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: planejador-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - API_HOST=0.0.0.0
+      - API_PORT=8000
+      - API_DEBUG=False
+      - LOG_LEVEL=INFO
+      - DB_PATH=/app/data/experimentos.db
+      - GOOGLE_API_KEY=${GOOGLE_API_KEY}
+    volumes:
+      - backend_data:/app/data
+    depends_on:
+      - postgres
+    networks:
+      - planejador-network
+    command: python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # Frontend React
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    container_name: planejador-frontend
+    ports:
+      - "3000:3000"
+    environment:
+      - REACT_APP_API_URL=http://localhost:8000
+    depends_on:
+      - backend
+    networks:
+      - planejador-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  postgres:
+    image: postgres:15-alpine
+    container_name: planejador-postgres
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - planejador-networkdoc
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U planejador"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  backend_data:
+  postgres_data:
+
+networks:
+  planejador-network:
+    driver: bridge
+
+
